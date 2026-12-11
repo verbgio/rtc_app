@@ -11,6 +11,8 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:audio_session/audio_session.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 // ============ CONFIGURAZIONE ============
 const String STREAM_URL = 'https://nr12.newradio.it/stream/8744'; // <-- il tuo URL streaming reale
@@ -204,6 +206,7 @@ class _HomePageState extends State<HomePage> {
         title: 'Rete Toscana Classica in diretta', // <-- Titolo modificato
         artist: '', // <-- Artista svuotato
         artUri: logoUri,
+        extras: {'isLiveStream': true},
       ));
       await _player.setAudioSource(AudioSource.uri(Uri.parse(STREAM_URL)));
       _player.play();
@@ -308,54 +311,145 @@ class LivePage extends StatelessWidget {
     required this.onToggle,
   });
 
+  // Funzione per aprire i link esterni
+  Future<void> _launchURL(BuildContext context, String url) async {
+    final Uri uri = Uri.parse(url);
+    if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Impossibile aprire il link: $url')),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<PlayerState>(
-      stream: player.playerStateStream,
-      builder: (context, snapshot) {
-        final state = snapshot.data;
-        final playing = isLive && (state?.playing ?? false);
-        final loading = isLive &&
-            !playing &&
-            (state?.processingState == ProcessingState.loading ||
-                state?.processingState == ProcessingState.buffering);
-
-        return Center(
+    return Column(
+      children: [
+        // --- HEADER FISSO ---
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
           child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Image.asset(
-                'assets/logo.png',
-                width: 180,
-                height: 180,
-                fit: BoxFit.contain,
-              ),
-              const SizedBox(height: 24),
-              Text(
-                '$RADIO_NAME in diretta',
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      color: BRAND_BLUE,
-                      fontWeight: FontWeight.bold,
-                    ),
-              ),
-              const SizedBox(height: 40),
-              if (loading)
-                const CircularProgressIndicator(color: BRAND_BLUE)
-              else
-                IconButton.filled(
-                  iconSize: 64,
-                  style: IconButton.styleFrom(backgroundColor: BRAND_BLUE),
-                  onPressed: onToggle,
-                  icon: Icon(playing ? Icons.pause : Icons.play_arrow),
+              const Text(
+                'Rete Toscana Classica',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontFamily: 'Garamond',
+                  fontWeight: FontWeight.bold,
+                  fontSize: 34,
+                  color: BRAND_BLUE,
+                  letterSpacing: 0.5,
                 ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                'in diretta',
+                style: TextStyle(
+                  fontFamily: 'Garamond',
+                  fontStyle: FontStyle.italic,
+                  fontSize: 22,
+                  color: Colors.grey[700],
+                ),
+              ),
             ],
           ),
-        );
-      },
+        ),
+
+        // --- DIVISORE ORIZZONTALE BLU ---
+        const Divider(
+          color: BRAND_BLUE,
+          thickness: 1.5,
+          height: 1,
+        ),
+
+        // --- CONTENUTO CENTRALE (Logo e Play) ---
+        Expanded(
+          child: StreamBuilder<PlayerState>(
+            stream: player.playerStateStream,
+            builder: (context, snapshot) {
+              final state = snapshot.data;
+              final playing = isLive && (state?.playing ?? false);
+              final loading = isLive &&
+                  !playing &&
+                  (state?.processingState == ProcessingState.loading ||
+                      state?.processingState == ProcessingState.buffering);
+
+              return Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Image.asset(
+                      'assets/logo.png',
+                      width: 200,
+                      height: 200,
+                      fit: BoxFit.contain,
+                    ),
+                    const SizedBox(height: 48),
+                    if (loading)
+                      const CircularProgressIndicator(color: BRAND_BLUE)
+                    else
+                      IconButton.filled(
+                        iconSize: 64,
+                        style: IconButton.styleFrom(backgroundColor: BRAND_BLUE),
+                        onPressed: onToggle,
+                        icon: Icon(playing ? Icons.pause : Icons.play_arrow),
+                      ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+
+        // --- FOOTER CON I LINK UTILI ---
+        Padding(
+          padding: const EdgeInsets.only(bottom: 24, top: 8),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+                            // Palinsesto (icona calendario settimanale)
+              IconButton(
+                icon: const FaIcon(
+                  FontAwesomeIcons.calendarWeek,
+                  color: BRAND_BLUE,
+                ),
+                tooltip: 'Palinsesto',
+                onPressed: () => _launchURL(
+                    context, 'https://www.retetoscanaclassica.it/palinsesto/'),
+              ),
+              const SizedBox(width: 16),
+              IconButton(
+                icon: const Icon(Icons.language, color: BRAND_BLUE),
+                tooltip: 'Sito ufficiale',
+                onPressed: () =>
+                    _launchURL(context, 'https://www.retetoscanaclassica.it/'),
+              ),
+              const SizedBox(width: 16),
+                           // Facebook (logo ufficiale)
+              IconButton(
+                icon: const FaIcon(FontAwesomeIcons.facebook, color: BRAND_BLUE),
+                tooltip: 'Facebook',
+                onPressed: () => _launchURL(context,
+                    'https://www.facebook.com/www.retetoscanaclassica.it'),
+              ),
+              const SizedBox(width: 16),
+              // Instagram (logo ufficiale)
+              IconButton(
+                icon: const FaIcon(FontAwesomeIcons.instagram, color: BRAND_BLUE),
+                tooltip: 'Instagram',
+                onPressed: () => _launchURL(context,
+                    'https://www.instagram.com/retetoscanaclassica/'),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
-
 // ---------- PAGINA PODCAST (LISTA PROGRAMMI CON COPERTINE) ----------
 class PodcastPage extends StatefulWidget {
   final AudioPlayer player;
@@ -375,6 +469,11 @@ class PodcastPage extends StatefulWidget {
 
 class _PodcastPageState extends State<PodcastPage> {
   late Future<List<_ProgrammaConCopertina>> _programmiFuture;
+  
+  // Variabili per la ricerca
+  bool _isSearchVisible = false; // <-- Controlla la visibilità della barra
+  String _searchQuery = '';
+  final TextEditingController _searchController = TextEditingController();
 
   @override
   void initState() {
@@ -382,9 +481,13 @@ class _PodcastPageState extends State<PodcastPage> {
     _programmiFuture = _caricaProgrammi();
   }
 
-   /// Scarica l'elenco delle serie dall'API di WordPress (SSP)
-  /// e per ognuna recupera la copertina dal feed RSS.
-    Future<List<_ProgrammaConCopertina>> _caricaProgrammi() async {
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  Future<List<_ProgrammaConCopertina>> _caricaProgrammi() async {
     final response = await http.get(
       Uri.parse(
           'https://www.retetoscanaclassica.it/wp-json/wp/v2/series?per_page=100'),
@@ -410,7 +513,6 @@ class _PodcastPageState extends State<PodcastPage> {
     return result;
   }
 
-  /// Converte entità HTML (es. &amp; &#8217;) in testo normale
   String _decodeHtmlEntities(String input) {
     return input
         .replaceAll('&amp;', '&')
@@ -473,46 +575,173 @@ class _PodcastPageState extends State<PodcastPage> {
           return const Center(child: Text('Nessun programma disponibile'));
         }
 
-        return RefreshIndicator(
-          onRefresh: _ricarica,
-          color: BRAND_BLUE,
-          child: ListView.separated(
-            itemCount: programmi.length,
-            separatorBuilder: (_, _) => const Divider(height: 1),
-            itemBuilder: (context, i) {
-              final p = programmi[i];
-              return ListTile(
-                              leading: _CopertinaProgramma(feedUrl: p.feedUrl),
-                title: Text(
-                  p.titolo,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: BRAND_BLUE,
+        // Filtra i programmi in base alla ricerca
+        final programmiFiltrati = programmi.where((p) {
+          return p.titolo.toLowerCase().contains(_searchQuery.toLowerCase());
+        }).toList();
+
+        return Column(
+          children: [
+            // --- HEADER CON ICONA DI RICERCA ---
+            Stack(
+              children: [
+                // Titolo centrato
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Text(
+                        'I podcast di',
+                        style: TextStyle(
+                          fontFamily: 'Garamond',
+                          fontStyle: FontStyle.italic,
+                          fontSize: 22,
+                          color: Colors.grey[700],
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      const Text(
+                        'Rete Toscana Classica',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontFamily: 'Garamond',
+                          fontWeight: FontWeight.bold,
+                          fontSize: 34,
+                          color: BRAND_BLUE,
+                          letterSpacing: 0.5,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                subtitle: const Text('Apri gli episodi'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => ProgrammaPage(
-                        titolo: p.titolo,
-                        feedUrl: p.feedUrl,
-                        player: widget.player,
-                        currentUrl: widget.currentUrl,
-                        onPlayEpisode: widget.onPlayEpisode,
+                
+                // Icona di ricerca in alto a destra
+                Positioned(
+                  right: 8,
+                  top: 8,
+                  child: IconButton(
+                    icon: Icon(
+                      _isSearchVisible ? Icons.close : Icons.search,
+                      color: BRAND_BLUE,
+                    ),
+                    onPressed: () {
+                      setState(() {
+                        _isSearchVisible = !_isSearchVisible;
+                        // Se chiudo la ricerca, pulisco il testo e i risultati
+                        if (!_isSearchVisible) {
+                          _searchController.clear();
+                          _searchQuery = '';
+                        }
+                      });
+                    },
+                  ),
+                ),
+              ],
+            ),
+
+            // --- DIVISORE ORIZZONTALE BLU ---
+            const Divider(
+              color: BRAND_BLUE,
+              thickness: 1.5,
+              height: 1,
+            ),
+
+            // --- BARRA DI RICERCA (Visibile solo se richiesta) ---
+            if (_isSearchVisible)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                child: TextField(
+                  controller: _searchController,
+                  autofocus: true, // Apre la tastiera in automatico
+                  onChanged: (value) {
+                    setState(() {
+                      _searchQuery = value;
+                    });
+                  },
+                  decoration: InputDecoration(
+                    hintText: 'Cerca un programma...',
+                    hintStyle: TextStyle(color: Colors.grey[500], fontSize: 15),
+                    prefixIcon: const Icon(Icons.search, color: BRAND_BLUE),
+                    suffixIcon: _searchQuery.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(Icons.clear, color: BRAND_BLUE),
+                            onPressed: () {
+                              _searchController.clear();
+                              setState(() {
+                                _searchQuery = '';
+                              });
+                            },
+                          )
+                        : null,
+                    filled: true,
+                    fillColor: Colors.grey[100],
+                    contentPadding: const EdgeInsets.symmetric(vertical: 0),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide.none,
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(color: BRAND_BLUE, width: 1.5),
+                    ),
+                  ),
+                ),
+              ),
+
+            // --- LISTA SCORREVOLE ---
+            Expanded(
+              child: programmiFiltrati.isEmpty
+                  ? const Center(
+                      child: Text(
+                        'Nessun programma trovato',
+                        style: TextStyle(color: Colors.grey, fontSize: 16),
+                      ),
+                    )
+                  : RefreshIndicator(
+                      onRefresh: _ricarica,
+                      color: BRAND_BLUE,
+                      child: ListView.separated(
+                        itemCount: programmiFiltrati.length,
+                        separatorBuilder: (_, _) => const Divider(height: 1),
+                        itemBuilder: (context, i) {
+                          final p = programmiFiltrati[i];
+                          return ListTile(
+                            leading: _CopertinaProgramma(feedUrl: p.feedUrl),
+                            title: Text(
+                              p.titolo,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                color: BRAND_BLUE,
+                              ),
+                            ),
+                            subtitle: const Text('Apri gli episodi'),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => ProgrammaPage(
+                                    titolo: p.titolo,
+                                    feedUrl: p.feedUrl,
+                                    player: widget.player,
+                                    currentUrl: widget.currentUrl,
+                                    onPlayEpisode: widget.onPlayEpisode,
+                                  ),
+                                ),
+                              );
+                            },
+                          );
+                        },
                       ),
                     ),
-                  );
-                },
-              );
-            },
-          ),
+            ),
+          ],
         );
       },
     );
   }
 }
+
 final Map<String, String?> _coverCache = {};
 
 String? _estraiCopertina(String xml) {

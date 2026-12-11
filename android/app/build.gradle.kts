@@ -27,7 +27,7 @@ android {
     defaultConfig {
         applicationId = "it.retetoscanaclassica.myapp"
         minSdk = flutter.minSdkVersion
-        targetSdk = flutter.targetSdkVersion
+        targetSdk = flutter.targetSdkVersion //31 <-- IMPOSTATO A 31 PER IL TEST SAMSUNG
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
@@ -40,6 +40,11 @@ android {
             storePassword = keystoreProperties["storePassword"] as String?
         }
     }
+
+    // DISABILITA IL BLOCCO DI GOOGLE PLAY PER QUESTA BUILD SPECIFICA
+    // lint {
+      // disable += "ExpiredTargetSdkVersion"
+    // }
 
     buildTypes {
         release {

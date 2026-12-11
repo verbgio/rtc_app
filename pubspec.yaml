@@ -1,7 +1,7 @@
 name: rtc_app
 description: "App della radio RTC"
 publish_to: 'none'
-version: 1.0.4+8
+version: 1.1.0+9
 
 environment:
   sdk: ^3.13.5
@@ -18,6 +18,9 @@ dependencies:
   shared_preferences: ^2.2.2
   cupertino_icons: ^1.0.8
   audio_service: ^0.18.19
+  url_launcher: ^6.2.1
+  font_awesome_flutter: ^11.0.0
+
 
 dev_dependencies:
   flutter_test:
@@ -29,6 +32,14 @@ flutter:
   uses-material-design: true
   assets:
     - assets/logo.png
+  fonts:
+    - family: Garamond
+      fonts:
+        - asset: assets/fonts/EBGaramond-Regular.ttf
+        - asset: assets/fonts/EBGaramond-Italic.ttf
+          style: italic
+        - asset: assets/fonts/EBGaramond-Bold.ttf
+          weight: 700
 
 flutter_launcher_icons:
   android: true
