@@ -120,23 +120,52 @@ class RtcApp extends StatelessWidget {
     return MaterialApp(
       title: '$RADIO_NAME App',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
+            theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(
           seedColor: BRAND_BLUE,
           primary: BRAND_BLUE,
           secondary: BRAND_LIGHT_BLUE,
         ),
         useMaterial3: true,
+        // Applica il font Garamond a tutta l'app
+        fontFamily: 'Garamond',
+        textTheme: const TextTheme(
+          displayLarge: TextStyle(fontFamily: 'Garamond'),
+          displayMedium: TextStyle(fontFamily: 'Garamond'),
+          displaySmall: TextStyle(fontFamily: 'Garamond'),
+          headlineLarge: TextStyle(fontFamily: 'Garamond'),
+          headlineMedium: TextStyle(fontFamily: 'Garamond'),
+          headlineSmall: TextStyle(fontFamily: 'Garamond'),
+          titleLarge: TextStyle(fontFamily: 'Garamond'),
+          titleMedium: TextStyle(fontFamily: 'Garamond'),
+          titleSmall: TextStyle(fontFamily: 'Garamond'),
+          bodyLarge: TextStyle(fontFamily: 'Garamond'),
+          bodyMedium: TextStyle(fontFamily: 'Garamond'),
+          bodySmall: TextStyle(fontFamily: 'Garamond'),
+          labelLarge: TextStyle(fontFamily: 'Garamond'),
+          labelMedium: TextStyle(fontFamily: 'Garamond'),
+          labelSmall: TextStyle(fontFamily: 'Garamond'),
+        ),
         appBarTheme: const AppBarTheme(
           backgroundColor: BRAND_BLUE,
           foregroundColor: Colors.white,
           centerTitle: true,
+          titleTextStyle: TextStyle(
+            fontFamily: 'Garamond',
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
+            color: Colors.white,
+          ),
         ),
         navigationBarTheme: NavigationBarThemeData(
           backgroundColor: Colors.white,
           indicatorColor: BRAND_BLUE.withValues(alpha: 0.15),
           labelTextStyle: WidgetStateProperty.all(
-            const TextStyle(fontSize: 12, color: BRAND_BLUE),
+            const TextStyle(
+              fontSize: 12,
+              color: BRAND_BLUE,
+              fontFamily: 'Garamond',
+            ),
           ),
           iconTheme: WidgetStateProperty.resolveWith((states) {
             if (states.contains(WidgetState.selected)) {
