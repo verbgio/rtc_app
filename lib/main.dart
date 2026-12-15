@@ -1,3 +1,5 @@
+import 'preferiti_store.dart';
+import 'package:share_plus/share_plus.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -150,6 +152,7 @@ class RtcApp extends StatelessWidget {
           backgroundColor: BRAND_BLUE,
           foregroundColor: Colors.white,
           centerTitle: true,
+          toolbarHeight: 40,
           titleTextStyle: TextStyle(
             fontFamily: 'Garamond',
             fontSize: 20,
@@ -367,7 +370,7 @@ class LivePage extends StatelessWidget {
       children: [
         // --- HEADER FISSO ---
         Padding(
-          padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
@@ -507,9 +510,11 @@ class PodcastPage extends StatefulWidget {
 
 class _PodcastPageState extends State<PodcastPage> {
   late Future<List<_ProgrammaConCopertina>> _programmiFuture;
-  
-  // Variabili per la ricerca
-  bool _isSearchVisible = false; // <-- Controlla la visibilità della barra
+
+  final _preferitiStore = PreferitiStore();
+  Set<String> _preferiti = {};
+
+  bool _isSearchVisible = false;
   String _searchQuery = '';
   final TextEditingController _searchController = TextEditingController();
 
@@ -517,12 +522,23 @@ class _PodcastPageState extends State<PodcastPage> {
   void initState() {
     super.initState();
     _programmiFuture = _caricaProgrammi();
+    _caricaPreferiti();
   }
 
   @override
   void dispose() {
     _searchController.dispose();
     super.dispose();
+  }
+
+  Future<void> _caricaPreferiti() async {
+    final p = await _preferitiStore.leggiPreferiti();
+    if (mounted) setState(() => _preferiti = p);
+  }
+
+  Future<void> _togglePreferito(String feedUrl) async {
+    await _preferitiStore.togglePreferito(feedUrl);
+    await _caricaPreferiti();
   }
 
   Future<List<_ProgrammaConCopertina>> _caricaProgrammi() async {
@@ -613,169 +629,228 @@ class _PodcastPageState extends State<PodcastPage> {
           return const Center(child: Text('Nessun programma disponibile'));
         }
 
-        // Filtra i programmi in base alla ricerca
+        // Filtra in base alla ricerca
         final programmiFiltrati = programmi.where((p) {
           return p.titolo.toLowerCase().contains(_searchQuery.toLowerCase());
         }).toList();
 
-        return Column(
-          children: [
-            // --- HEADER CON ICONA DI RICERCA ---
-            Stack(
-              children: [
-                // Titolo centrato
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Text(
-                        'I podcast di',
-                        style: TextStyle(
-                          fontFamily: 'Garamond',
-                          fontStyle: FontStyle.italic,
-                          fontSize: 22,
-                          color: Colors.grey[700],
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      const Text(
-                        'Rete Toscana Classica',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontFamily: 'Garamond',
-                          fontWeight: FontWeight.bold,
-                          fontSize: 34,
-                          color: BRAND_BLUE,
-                          letterSpacing: 0.5,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                
-                // Icona di ricerca in alto a destra
-                Positioned(
-                  right: 8,
-                  top: 8,
-                  child: IconButton(
-                    icon: Icon(
-                      _isSearchVisible ? Icons.close : Icons.search,
-                      color: BRAND_BLUE,
-                    ),
-                    onPressed: () {
-                      setState(() {
-                        _isSearchVisible = !_isSearchVisible;
-                        // Se chiudo la ricerca, pulisco il testo e i risultati
-                        if (!_isSearchVisible) {
-                          _searchController.clear();
-                          _searchQuery = '';
-                        }
-                      });
-                    },
-                  ),
-                ),
-              ],
-            ),
+        // Filtra i preferiti
+        final preferiti = programmiFiltrati
+            .where((p) => _preferiti.contains(p.feedUrl))
+            .toList();
 
-            // --- DIVISORE ORIZZONTALE BLU ---
-            const Divider(
-              color: BRAND_BLUE,
-              thickness: 1.5,
-              height: 1,
-            ),
-
-            // --- BARRA DI RICERCA (Visibile solo se richiesta) ---
-            if (_isSearchVisible)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                child: TextField(
-                  controller: _searchController,
-                  autofocus: true, // Apre la tastiera in automatico
-                  onChanged: (value) {
-                    setState(() {
-                      _searchQuery = value;
-                    });
-                  },
-                  decoration: InputDecoration(
-                    hintText: 'Cerca un programma...',
-                    hintStyle: TextStyle(color: Colors.grey[500], fontSize: 15),
-                    prefixIcon: const Icon(Icons.search, color: BRAND_BLUE),
-                    suffixIcon: _searchQuery.isNotEmpty
-                        ? IconButton(
-                            icon: const Icon(Icons.clear, color: BRAND_BLUE),
-                            onPressed: () {
-                              _searchController.clear();
-                              setState(() {
-                                _searchQuery = '';
-                              });
-                            },
-                          )
-                        : null,
-                    filled: true,
-                    fillColor: Colors.grey[100],
-                    contentPadding: const EdgeInsets.symmetric(vertical: 0),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide.none,
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: BRAND_BLUE, width: 1.5),
+        return DefaultTabController(
+          length: 2,
+          child: Column(
+            children: [
+              // --- HEADER ---
+              Stack(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 4, 24, 4),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Text(
+                          'I podcast di',
+                          style: TextStyle(
+                            fontFamily: 'Garamond',
+                            fontStyle: FontStyle.italic,
+                            fontSize: 22,
+                            color: Colors.grey[700],
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        const Text(
+                          'Rete Toscana Classica',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontFamily: 'Garamond',
+                            fontWeight: FontWeight.bold,
+                            fontSize: 34,
+                            color: BRAND_BLUE,
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ),
+                  Positioned(
+                    right: 8,
+                    top: 8,
+                    child: IconButton(
+                      icon: Icon(
+                        _isSearchVisible ? Icons.close : Icons.search,
+                        color: BRAND_BLUE,
+                      ),
+                      onPressed: () {
+                        setState(() {
+                          _isSearchVisible = !_isSearchVisible;
+                          if (!_isSearchVisible) {
+                            _searchController.clear();
+                            _searchQuery = '';
+                          }
+                        });
+                      },
+                    ),
+                  ),
+                ],
               ),
 
-            // --- LISTA SCORREVOLE ---
-            Expanded(
-              child: programmiFiltrati.isEmpty
-                  ? const Center(
-                      child: Text(
-                        'Nessun programma trovato',
-                        style: TextStyle(color: Colors.grey, fontSize: 16),
+              // --- DIVISORE ---
+              const Divider(color: BRAND_BLUE, thickness: 1.5, height: 1),
+
+              // --- BARRA DI RICERCA ---
+              if (_isSearchVisible)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                  child: TextField(
+                    controller: _searchController,
+                    autofocus: true,
+                    onChanged: (value) {
+                      setState(() => _searchQuery = value);
+                    },
+                    decoration: InputDecoration(
+                      hintText: 'Cerca un programma...',
+                      hintStyle:
+                          TextStyle(color: Colors.grey[500], fontSize: 15),
+                      prefixIcon: const Icon(Icons.search, color: BRAND_BLUE),
+                      suffixIcon: _searchQuery.isNotEmpty
+                          ? IconButton(
+                              icon: const Icon(Icons.clear,
+                                  color: BRAND_BLUE),
+                              onPressed: () {
+                                _searchController.clear();
+                                setState(() => _searchQuery = '');
+                              },
+                            )
+                          : null,
+                      filled: true,
+                      fillColor: Colors.grey[100],
+                      contentPadding:
+                          const EdgeInsets.symmetric(vertical: 0),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide.none,
                       ),
-                    )
-                  : RefreshIndicator(
-                      onRefresh: _ricarica,
-                      color: BRAND_BLUE,
-                      child: ListView.separated(
-                        itemCount: programmiFiltrati.length,
-                        separatorBuilder: (_, _) => const Divider(height: 1),
-                        itemBuilder: (context, i) {
-                          final p = programmiFiltrati[i];
-                          return ListTile(
-                            leading: _CopertinaProgramma(feedUrl: p.feedUrl),
-                            title: Text(
-                              p.titolo,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
-                                color: BRAND_BLUE,
-                              ),
-                            ),
-                            subtitle: const Text('Apri gli episodi'),
-                            trailing: const Icon(Icons.chevron_right),
-                            onTap: () {
-                              Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => ProgrammaPage(
-                                    titolo: p.titolo,
-                                    feedUrl: p.feedUrl,
-                                    player: widget.player,
-                                    currentUrl: widget.currentUrl,
-                                    onPlayEpisode: widget.onPlayEpisode,
-                                  ),
-                                ),
-                              );
-                            },
-                          );
-                        },
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(
+                            color: BRAND_BLUE, width: 1.5),
                       ),
                     ),
-            ),
-          ],
+                  ),
+                ),
+
+              // --- TAB BAR ---
+              const TabBar(
+                labelColor: BRAND_BLUE,
+                unselectedLabelColor: Colors.grey,
+                indicatorColor: BRAND_BLUE,
+                tabs: [
+                  Tab(text: 'Tutti'),
+                  Tab(text: 'Preferiti'),
+                ],
+              ),
+
+              // --- CONTENUTO DELLE TAB ---
+              Expanded(
+                child: TabBarView(
+                  children: [
+                    // TAB 1: TUTTI
+                    _buildLista(
+                      programmiFiltrati,
+                      mostraVuoto: 'Nessun programma trovato',
+                    ),
+                    // TAB 2: PREFERITI
+                    _buildLista(
+                      preferiti,
+                      mostraVuoto:
+                          'Nessun podcast tra i preferiti.\nTocca il cuore su un programma per aggiungerlo.',
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         );
       },
+    );
+  }
+
+  Widget _buildLista(
+    List<_ProgrammaConCopertina> lista, {
+    required String mostraVuoto,
+  }) {
+    if (lista.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Text(
+            mostraVuoto,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.grey, fontSize: 15),
+          ),
+        ),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: _ricarica,
+      color: BRAND_BLUE,
+      child: ListView.separated(
+        itemCount: lista.length,
+        separatorBuilder: (_, _) => const Divider(height: 1),
+        itemBuilder: (context, i) {
+          final p = lista[i];
+          return ListTile(
+            leading: _CopertinaProgramma(feedUrl: p.feedUrl),
+            title: Text(
+              p.titolo,
+              style: const TextStyle(
+                fontWeight: FontWeight.w600,
+                color: BRAND_BLUE,
+              ),
+            ),
+            subtitle: const Text('Apri gli episodi'),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  icon: Icon(
+                    _preferiti.contains(p.feedUrl)
+                        ? Icons.favorite
+                        : Icons.favorite_border,
+                    color: BRAND_BLUE,
+                  ),
+                  tooltip: _preferiti.contains(p.feedUrl)
+                      ? 'Rimuovi dai preferiti'
+                      : 'Aggiungi ai preferiti',
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                  onPressed: () => _togglePreferito(p.feedUrl),
+                ),
+                const SizedBox(width: 4),
+                const Icon(Icons.chevron_right),
+              ],
+            ),
+            onTap: () async {
+              await Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => ProgrammaPage(
+                    titolo: p.titolo,
+                    feedUrl: p.feedUrl,
+                    player: widget.player,
+                    currentUrl: widget.currentUrl,
+                    onPlayEpisode: widget.onPlayEpisode,
+                  ),
+                ),
+              );
+              await _caricaPreferiti();
+            },
+          );
+        },
+      ),
     );
   }
 }
@@ -882,13 +957,11 @@ class _CopertinaProgrammaState extends State<_CopertinaProgramma> {
 class _ProgrammaConCopertina {
   final String titolo;
   final String feedUrl;
-  final String? copertina;
   
 
   _ProgrammaConCopertina({
     required this.titolo,
     required this.feedUrl,
-    this.copertina,
   });
 }
 
@@ -932,10 +1005,23 @@ class _ProgrammaPageState extends State<ProgrammaPage> {
   final Set<String> _descrizioniEsparse = {};
   bool _descrizioneCanaleEspansa = false;
 
+  final _preferitiStore = PreferitiStore();
+  bool _isPreferito = false;
+
   @override
   void initState() {
     super.initState();
     _feedFuture = _caricaFeed(widget.feedUrl);
+     _caricaPreferito();
+  }
+  Future<void> _caricaPreferito() async {
+    final p = await _preferitiStore.isPreferito(widget.feedUrl);
+    if (mounted) setState(() => _isPreferito = p);
+  }
+
+  Future<void> _togglePreferito() async {
+    final nuovoStato = await _preferitiStore.togglePreferito(widget.feedUrl);
+    if (mounted) setState(() => _isPreferito = nuovoStato);
   }
 
   Future<_FeedData> _caricaFeed(String feedUrl) async {
@@ -999,10 +1085,23 @@ class _ProgrammaPageState extends State<ProgrammaPage> {
     await _feedFuture;
   }
 
-  @override
+    @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(widget.titolo)),
+      appBar: AppBar(
+        title: Text(widget.titolo),
+        actions: [
+          IconButton(
+            icon: Icon(
+              _isPreferito ? Icons.favorite : Icons.favorite_border,
+            ),
+            onPressed: _togglePreferito,
+            tooltip: _isPreferito
+                ? 'Rimuovi dai preferiti'
+                : 'Aggiungi ai preferiti',
+          ),
+        ],
+      ),
       body: FutureBuilder<_FeedData>(
         future: _feedFuture,
         builder: (context, snapshot) {
@@ -1392,7 +1491,30 @@ class _PlayerPageState extends State<PlayerPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('In riproduzione')),
+      appBar: AppBar(
+        title: const Text('In riproduzione'),
+        // --- AGGIUNGI QUESTO ACTIONS PER IL TASTO CONDIVIDI ---
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.share),
+            tooltip: 'Condividi episodio',
+            onPressed: () {
+              final url = widget.episodeUrl;
+              final titolo = widget.titolo;
+              final testoCondivisione =
+                  'Ascolta "$titolo" su Rete Toscana Classica:\n$url';
+
+              SharePlus.instance.share(
+                ShareParams(
+                  text: testoCondivisione,
+                  subject: titolo,
+                ),
+              );
+            },
+          ),
+        ],
+        // -------------------------------------------------------
+      ),
       body: Column(
         children: [
           // ===== PARTE SUPERIORE SCROLLABILE =====
@@ -1497,7 +1619,7 @@ class _PlayerPageState extends State<PlayerPage> {
 
           // ===== CONTROLLI FISSI IN BASSO =====
           Container(
-            padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
+            padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
             decoration: BoxDecoration(
               color: Colors.white,
               boxShadow: [
